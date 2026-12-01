@@ -22,16 +22,17 @@ import (
 const digestsDirectory = "digests"
 
 type registry struct {
-	host    string
-	image   string
-	secrets string
+	host        string
+	image       string
+	secrets     string
+	parallelism int
 }
 
 var (
 	registries = []registry{
-		{host: "ghcr.io", image: "ghcr.io/panascais-docker/ci-node/ci-node", secrets: "CONTAINER"},
-		{image: "panascais/ci-node", secrets: "DOCKER"},
-		{host: "quay.io", image: "quay.io/panascais/ci-node", secrets: "QUAY"},
+		{host: "ghcr.io", image: "ghcr.io/panascais-docker/ci-node/ci-node", secrets: "CONTAINER", parallelism: 4},
+		{image: "panascais/ci-node", secrets: "DOCKER", parallelism: 1},
+		{host: "quay.io", image: "quay.io/panascais/ci-node", secrets: "QUAY", parallelism: 4},
 	}
 	digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
