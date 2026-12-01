@@ -66,6 +66,7 @@ RUN ln -s /usr/local/bin/flyctl /usr/local/bin/fly
 COPY --from=deno /deno /usr/local/bin/deno
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
+COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 
 ARG BUILD_DATE
 ARG NODE_VERSION
@@ -178,6 +179,7 @@ RUN ava --version \
   && [ "$(deno eval 'console.log(new Intl.DateTimeFormat("de", { month: "long" }).format(new Date(0)))')" = "Januar" ] \
   && docker --version \
   && docker buildx version \
+  && docker compose version \
   && esbuild --version \
   && eslint --version \
   && fly --version \

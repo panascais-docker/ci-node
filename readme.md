@@ -71,7 +71,7 @@ Every line is built on Alpine and on Debian (`debian:trixie-slim`), each from th
 | `knip`       | [github.com/webpro-nl/knip](https://github.com/webpro-nl/knip)             | [npmjs.com/package/knip](https://www.npmjs.com/package/knip)                     |
 | `tsx`        | [github.com/privatenumber/tsx](https://github.com/privatenumber/tsx)       | [npmjs.com/package/tsx](https://www.npmjs.com/package/tsx)                       |
 
-`docker` is the client with the `buildx` plugin, without a daemon. A job reaches the daemon of its runner through the Docker socket the runner mounts.
+`docker` is the client with the `buildx` and `compose` plugins, without a daemon. A job reaches the daemon of its runner through the Docker socket the runner mounts.
 
 ## Included Packages
 
