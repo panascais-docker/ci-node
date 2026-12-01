@@ -1,12 +1,9 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
+	"context"
 	"fmt"
-	"io"
 	"maps"
-	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,25 +13,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/panascais-docker/toolkit"
 	"github.com/spf13/cobra"
 )
 
 const digestsDirectory = "digests"
 
-type registry struct {
-	host        string
-	image       string
-	secrets     string
-	parallelism int
-}
-
 var (
-	registries = []registry{
-		{host: "ghcr.io", image: "ghcr.io/panascais-docker/ci-node/ci-node", secrets: "CONTAINER", parallelism: 4},
-		{image: "panascais/ci-node", secrets: "DOCKER", parallelism: 1},
-		{host: "quay.io", image: "quay.io/panascais/ci-node", secrets: "QUAY", parallelism: 4},
+	registries = []toolkit.Registry{
+		{Host: "ghcr.io", Image: "ghcr.io/panascais-docker/ci-node/ci-node", Secrets: "CONTAINER", Parallelism: 4},
+		{Image: "panascais/ci-node", Secrets: "DOCKER", Parallelism: 2},
+		{Host: "quay.io", Image: "quay.io/panascais/ci-node", Secrets: "QUAY", Parallelism: 4},
 	}
-	digestPattern = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 )
 
 type build struct {
@@ -56,14 +46,16 @@ func buildCommand() *cobra.Command {
 		Use:   "build <line>[-<variant>]",
 		Short: "Smoke test and build a line's variant (alpine by default), pushing by digest on GitHub Actions and loading onto the locally built node image otherwise",
 		Args:  cobra.ExactArgs(1),
-		RunE:  func(_ *cobra.Command, arguments []string) error { return buildLine(arguments[0], platform) },
+		RunE: func(command *cobra.Command, arguments []string) error {
+			return buildLine(command.Context(), arguments[0], platform)
+		},
 	}
 	command.Flags().StringVar(&platform, "platform", "linux/"+runtime.GOARCH, "platform to build")
 
 	return command
 }
 
-func buildLine(target, platform string) error {
+func buildLine(ctx context.Context, target, platform string) error {
 	line, variant, err := parseTarget(target)
 	if err != nil {
 		return err
@@ -80,7 +72,7 @@ func buildLine(target, platform string) error {
 	}
 
 	if os.Getenv("GITHUB_ACTIONS") == "true" {
-		return push(build, platform)
+		return push(ctx, build, platform)
 	}
 
 	return buildLocally(build, platform)
@@ -109,7 +101,7 @@ func planBuild(line string, variant variant, pins pins) (build, error) {
 		return build{}, fmt.Errorf("invalid node version %q for line %s", version, line)
 	}
 
-	if !digestPattern.MatchString(digest) {
+	if !toolkit.DigestPattern.MatchString(digest) {
 		return build{}, fmt.Errorf("invalid node digest %q for %s", digest, key)
 	}
 
@@ -145,11 +137,11 @@ func planBuild(line string, variant variant, pins pins) (build, error) {
 
 // resolveNames lists the tags of a line's variant, canonical tag first. Every variant gets suffixed tags
 // ("latest" becomes the bare variant name and latest-<variant>) and the default variant also owns the unsuffixed ones.
-func resolveNames(line, version, variant string, aliases configuration) []string {
+func resolveNames(line, version, variant string, aliases toolkit.Configuration) []string {
 	minor, _, _ := strings.Cut(strings.TrimPrefix(version, line+"."), ".")
 
 	bases := []string{line, line + "." + minor, version}
-	for _, alias := range sortedKeys(aliases) {
+	for _, alias := range toolkit.SortedKeys(aliases) {
 		if aliases[alias] == line {
 			bases = append(bases, alias)
 		}
@@ -172,11 +164,11 @@ func resolveNames(line, version, variant string, aliases configuration) []string
 }
 
 // builderImages pins the base images of a variant as <NAME>_IMAGE build arguments.
-func builderImages(builders configuration, target variant) (map[string]string, error) {
+func builderImages(builders toolkit.Configuration, target variant) (map[string]string, error) {
 	images := map[string]string{}
 	for image, digest := range builders {
 		name, _, found := strings.Cut(image, ":")
-		if !found || !digestPattern.MatchString(digest) {
+		if !found || !toolkit.DigestPattern.MatchString(digest) {
 			return nil, fmt.Errorf("invalid builder %s@%s", image, digest)
 		}
 
@@ -189,7 +181,7 @@ func builderImages(builders configuration, target variant) (map[string]string, e
 	return images, nil
 }
 
-func toolArguments(tools toolPins, target variant) (map[string]string, error) {
+func toolArguments(tools map[string]toolkit.Configuration, target variant) (map[string]string, error) {
 	arguments := map[string]string{}
 	for tool, pin := range tools {
 		name, libc, found := strings.Cut(tool, "-")
@@ -204,7 +196,7 @@ func toolArguments(tools toolPins, target variant) (map[string]string, error) {
 		prefix := strings.ToUpper(name)
 		arguments[prefix+"_VERSION"] = pin["version"]
 		for _, architecture := range architectures {
-			if !digestPattern.MatchString(pin[architecture]) {
+			if !toolkit.DigestPattern.MatchString(pin[architecture]) {
 				return nil, fmt.Errorf("invalid %s %s digest %q", tool, architecture, pin[architecture])
 			}
 
@@ -215,10 +207,10 @@ func toolArguments(tools toolPins, target variant) (map[string]string, error) {
 	return arguments, nil
 }
 
-func (build build) tags(registry registry) []string {
+func (build build) tags(registry toolkit.Registry) []string {
 	tags := make([]string, len(build.names))
 	for index, name := range build.names {
-		tags[index] = registry.image + ":" + name
+		tags[index] = registry.Image + ":" + name
 	}
 
 	return tags
@@ -252,76 +244,43 @@ func (build build) arguments(image, revision string) []string {
 	return arguments
 }
 
-func push(build build, platform string) error {
-	revision, err := output("git", "rev-parse", "--short", "HEAD")
+func push(ctx context.Context, build build, platform string) error {
+	revision, err := toolkit.Output("git", "rev-parse", "--short", "HEAD")
 	if err != nil {
 		return err
 	}
 
-	arguments := build.arguments(build.image, revision)
-	if err := command("docker", slices.Concat([]string{"buildx", "build", "--platform", platform, "--progress=plain", "--target", "smoke"}, arguments, build.source())...).Run(); err != nil {
-		return err
-	}
-
-	var images []string
 	for _, registry := range registries {
-		if err := registry.login(); err != nil {
+		if err := registry.Login(); err != nil {
 			return err
 		}
-
-		images = append(images, registry.image)
 	}
 
-	metadataFile := filepath.Join(os.TempDir(), "ci-node-metadata.json")
-	if err := retryRateLimited(func() *exec.Cmd {
-		return command("docker", slices.Concat(
-			[]string{"buildx", "build", "--platform", platform, "--progress=plain", "--metadata-file", metadataFile},
-			[]string{"--output", `type=image,"name=` + strings.Join(images, ",") + `",push-by-digest=true,name-canonical=true,push=true`},
-			arguments,
-			build.source(),
-		)...)
+	arguments := build.arguments(build.image, revision)
+	if err := toolkit.Retry(func() *exec.Cmd {
+		return toolkit.Command("docker", slices.Concat([]string{"buildx", "build", "--platform", platform, "--progress=plain", "--target", "smoke"}, arguments, build.source())...)
 	}); err != nil {
 		return err
 	}
 
-	digest, err := readPushedDigest(metadataFile)
+	digest, err := toolkit.Push(ctx, toolkit.PushOptions{Registries: registries, Platform: platform, Arguments: arguments, Source: build.source()})
 	if err != nil {
-		return err
-	}
-
-	if err := os.MkdirAll(digestsDirectory, 0o755); err != nil {
 		return err
 	}
 
 	_, architecture, _ := strings.Cut(platform, "/")
 
-	return writeConfiguration(filepath.Join(digestsDirectory, build.key()+"-"+architecture+".json"), configuration{build.key(): digest})
-}
-
-func readPushedDigest(metadataFile string) (string, error) {
-	content, err := os.ReadFile(metadataFile)
-	if err != nil {
-		return "", err
-	}
-
-	var metadata struct {
-		Digest string `json:"containerimage.digest"`
-	}
-	if err := json.Unmarshal(content, &metadata); err != nil || !digestPattern.MatchString(metadata.Digest) {
-		return "", fmt.Errorf("no pushed digest in %s", metadataFile)
-	}
-
-	return metadata.Digest, nil
+	return toolkit.WriteDigest(digestsDirectory, build.key(), architecture, digest)
 }
 
 func buildLocally(build build, platform string) error {
-	builder, err := output("docker", "context", "show")
+	builder, err := toolkit.Output("docker", "context", "show")
 	if err != nil {
 		return err
 	}
 
 	arguments := build.arguments(repository+":"+build.version+"-"+build.variant.upstream, "local")
-	if err := command("docker", slices.Concat([]string{"buildx", "build", "--builder", builder, "--platform", platform, "--progress=plain", "--target", "smoke"}, arguments, build.source())...).Run(); err != nil {
+	if err := toolkit.Command("docker", slices.Concat([]string{"buildx", "build", "--builder", builder, "--platform", platform, "--progress=plain", "--target", "smoke"}, arguments, build.source())...).Run(); err != nil {
 		return err
 	}
 
@@ -332,13 +291,13 @@ func buildLocally(build build, platform string) error {
 		}
 	}
 
-	if err := command("docker", slices.Concat([]string{"buildx", "build", "--builder", builder, "--platform", platform, "--progress=plain", "--load"}, tags, arguments, build.source())...).Run(); err != nil {
+	if err := toolkit.Command("docker", slices.Concat([]string{"buildx", "build", "--builder", builder, "--platform", platform, "--progress=plain", "--load"}, tags, arguments, build.source())...).Run(); err != nil {
 		return err
 	}
 
-	image := registries[0].image + ":" + build.version + "-" + build.variant.name
+	image := registries[0].Image + ":" + build.version + "-" + build.variant.name
 
-	version, err := output("docker", "run", "--rm", image, "node", "--version")
+	version, err := toolkit.Output("docker", "run", "--rm", image, "node", "--version")
 	if err != nil {
 		return err
 	}
@@ -348,50 +307,4 @@ func buildLocally(build build, platform string) error {
 	}
 
 	return nil
-}
-
-func (registry registry) login() error {
-	arguments := []string{"login"}
-	if registry.host != "" {
-		arguments = append(arguments, registry.host)
-	}
-
-	login := command("docker", append(arguments, "-u", os.Getenv(registry.secrets+"_REGISTRY_USERNAME"), "--password-stdin")...)
-	login.Stdout = os.Stderr
-	login.Stdin = strings.NewReader(os.Getenv(registry.secrets + "_REGISTRY_TOKEN"))
-
-	return login.Run()
-}
-
-func command(name string, arguments ...string) *exec.Cmd {
-	process := exec.Command(name, arguments...)
-	process.Stdout, process.Stderr = os.Stdout, os.Stderr
-
-	return process
-}
-
-func retryRateLimited(create func() *exec.Cmd) error {
-	for attempt := 0; ; attempt++ {
-		var stderr bytes.Buffer
-		process := create()
-		process.Stderr = io.MultiWriter(process.Stderr, &stderr)
-
-		err := process.Run()
-		if err == nil || attempt == 5 || !strings.Contains(stderr.String(), "429 Too Many Requests") {
-			return err
-		}
-
-		delay := time.Duration(30<<attempt)*time.Second + rand.N(30*time.Second)
-		_, _ = fmt.Fprintf(os.Stderr, "rate limited by a registry, retrying in %s\n", delay.Round(time.Second))
-		time.Sleep(delay)
-	}
-}
-
-func output(name string, arguments ...string) (string, error) {
-	process := exec.Command(name, arguments...)
-	process.Stderr = os.Stderr
-
-	result, err := process.Output()
-
-	return strings.TrimSpace(string(result)), err
 }

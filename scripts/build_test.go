@@ -5,11 +5,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/panascais-docker/toolkit"
 )
 
 func TestBuilderImages(t *testing.T) {
 	alpine, debian, docker := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64)
-	builders := configuration{"alpine:3.24": alpine, "debian:trixie-slim": debian, "docker:29-cli": docker}
+	builders := toolkit.Configuration{"alpine:3.24": alpine, "debian:trixie-slim": debian, "docker:29-cli": docker}
 
 	for _, testCase := range []struct {
 		variant  variant
@@ -37,7 +39,7 @@ func TestBuilderImages(t *testing.T) {
 
 func TestToolArguments(t *testing.T) {
 	gnu, musl, static := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64)
-	tools := toolPins{
+	tools := map[string]toolkit.Configuration{
 		"bun-gnu":  {"version": "1.4.5", "amd64": gnu, "arm64": gnu},
 		"bun-musl": {"version": "1.4.5", "amd64": musl, "arm64": musl},
 		"flyctl":   {"version": "0.5.21", "amd64": static, "arm64": static},
@@ -64,13 +66,13 @@ func TestToolArguments(t *testing.T) {
 		}
 	}
 
-	if _, err := toolArguments(toolPins{"flyctl": {"version": "0.5.21", "amd64": static}}, variants[0]); err == nil {
+	if _, err := toolArguments(map[string]toolkit.Configuration{"flyctl": {"version": "0.5.21", "amd64": static}}, variants[0]); err == nil {
 		t.Error("toolArguments accepted a tool without an arm64 digest")
 	}
 }
 
 func TestResolveNames(t *testing.T) {
-	aliases := configuration{"latest": "26", "lts": "26"}
+	aliases := toolkit.Configuration{"latest": "26", "lts": "26"}
 
 	for _, testCase := range []struct {
 		line, version, variant string
@@ -92,18 +94,18 @@ func TestResolveNames(t *testing.T) {
 }
 
 func TestStaleTargets(t *testing.T) {
-	expected := configuration{"24-alpine": "sha256:a", "26-alpine": "sha256:b", "26-debian": "sha256:c"}
+	expected := toolkit.Configuration{"24-alpine": "sha256:a", "26-alpine": "sha256:b", "26-debian": "sha256:c"}
 
 	for _, testCase := range []struct {
 		name      string
-		published configuration
+		published toolkit.Configuration
 		force     bool
 		targets   []string
 	}{
 		{"current", expected, false, []string{}},
 		{"force", expected, true, []string{"26-debian", "26-alpine", "24-alpine"}},
-		{"missing", configuration{"24-alpine": "sha256:a", "26-alpine": "sha256:b"}, false, []string{"26-debian"}},
-		{"stale", configuration{"24-alpine": "sha256:x", "26-alpine": "sha256:b", "26-debian": "sha256:c"}, false, []string{"24-alpine"}},
+		{"missing", toolkit.Configuration{"24-alpine": "sha256:a", "26-alpine": "sha256:b"}, false, []string{"26-debian"}},
+		{"stale", toolkit.Configuration{"24-alpine": "sha256:x", "26-alpine": "sha256:b", "26-debian": "sha256:c"}, false, []string{"24-alpine"}},
 	} {
 		if targets := staleTargets(expected, testCase.published, testCase.force); !slices.Equal(targets, testCase.targets) {
 			t.Errorf("staleTargets(%s) = %v, expected %v", testCase.name, targets, testCase.targets)

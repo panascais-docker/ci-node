@@ -18,6 +18,7 @@ import (
 
 	"github.com/google/go-containerregistry/pkg/crane"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/panascais-docker/toolkit"
 	"github.com/spf13/cobra"
 )
 
@@ -85,16 +86,16 @@ func update(ctx context.Context, node string) error {
 		return err
 	}
 
-	upstream := map[string]configuration{}
+	upstream := map[string]toolkit.Configuration{}
 	for _, file := range []string{"aliases.json", "pnpm.json", "versions.json"} {
 		if upstream[file], err = readUpstream(ctx, node, file); err != nil {
 			return err
 		}
 	}
 
-	after := pins{aliases: configuration{}, builders: configuration{}, digests: configuration{}, pnpm: configuration{}, tools: toolPins{}, versions: configuration{}}
+	after := pins{aliases: toolkit.Configuration{}, builders: toolkit.Configuration{}, digests: toolkit.Configuration{}, pnpm: toolkit.Configuration{}, tools: map[string]toolkit.Configuration{}, versions: toolkit.Configuration{}}
 	for _, line := range lines {
-		version, digests, pnpm := before.versions[line], configuration{}, before.pnpm[line]
+		version, digests, pnpm := before.versions[line], toolkit.Configuration{}, before.pnpm[line]
 		for _, variant := range variants {
 			digests[line+"-"+variant.name] = before.digests[line+"-"+variant.name]
 		}
@@ -151,9 +152,9 @@ func update(ctx context.Context, node string) error {
 	return writePins(before, after)
 }
 
-func readUpstream(ctx context.Context, node, file string) (configuration, error) {
+func readUpstream(ctx context.Context, node, file string) (toolkit.Configuration, error) {
 	if !strings.HasPrefix(node, "https://") {
-		return readConfiguration(filepath.Join(node, file))
+		return toolkit.ReadConfiguration[string](filepath.Join(node, file))
 	}
 
 	content, err := fetch(ctx, node+"/"+file, nil)
@@ -161,7 +162,7 @@ func readUpstream(ctx context.Context, node, file string) (configuration, error)
 		return nil, err
 	}
 
-	var value configuration
+	var value toolkit.Configuration
 	if err := json.Unmarshal(content, &value); err != nil {
 		return nil, fmt.Errorf("parsing %s/%s: %w", node, file, err)
 	}
@@ -194,7 +195,7 @@ func (tool tool) pin(releases []githubRelease) (map[string]string, error) {
 		for _, architecture := range architectures {
 			asset := fmt.Sprintf(tool.asset, match[1], tool.platforms[architecture])
 			index := slices.IndexFunc(release.Assets, func(candidate githubAsset) bool { return candidate.Name == asset })
-			if index < 0 || !digestPattern.MatchString(release.Assets[index].Digest) {
+			if index < 0 || !toolkit.DigestPattern.MatchString(release.Assets[index].Digest) {
 				return nil, fmt.Errorf("%s %s has no %s with a sha256 digest", tool.name, match[1], asset)
 			}
 
@@ -240,8 +241,8 @@ func fetch(ctx context.Context, url string, headers map[string]string) ([]byte, 
 }
 
 // fetchVariantDigests resolves a release's image digest for every variant, or nil while one is unpublished.
-func fetchVariantDigests(ctx context.Context, line, candidate, version string, digests configuration) (configuration, error) {
-	resolved := configuration{}
+func fetchVariantDigests(ctx context.Context, line, candidate, version string, digests toolkit.Configuration) (toolkit.Configuration, error) {
+	resolved := toolkit.Configuration{}
 	for _, variant := range variants {
 		key, pinned := line+"-"+variant.name, ""
 		if candidate == version {
@@ -261,7 +262,7 @@ func fetchVariantDigests(ctx context.Context, line, candidate, version string, d
 
 func fetchDigest(ctx context.Context, image, tag, pinned string) (string, error) {
 	head, err := crane.Head(image+":"+tag, crane.WithContext(ctx))
-	if missing(err) {
+	if toolkit.Missing(err) {
 		return "", nil
 	}
 
