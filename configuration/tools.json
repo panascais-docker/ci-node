@@ -1,0 +1,32 @@
+{
+    "bun-gnu": {
+        "amd64": "sha256:94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb",
+        "arm64": "sha256:18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84",
+        "version": "1.4.5"
+    },
+    "bun-musl": {
+        "amd64": "sha256:9b6bdba1fa0914b6adfe48e4438212e2c106d9199b77ba642a9b8a3968a49a59",
+        "arm64": "sha256:d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c",
+        "version": "1.4.5"
+    },
+    "deno": {
+        "amd64": "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609",
+        "arm64": "sha256:d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905",
+        "version": "2.9.8"
+    },
+    "flyctl": {
+        "amd64": "sha256:1b7fa3d71e0c40aa1a1d0c17313b1cbf26ee8577aa2886f4182f5d8bed346c6d",
+        "arm64": "sha256:b63cf9a85f24e6290ce2318b27eac3210565b31b7f276240444b64461b5264f7",
+        "version": "0.5.21"
+    },
+    "nub-gnu": {
+        "amd64": "sha256:3430879ce61091d9a017df1f6e24596a7d3539756039e6b2154364380c526fb8",
+        "arm64": "sha256:92b38a35840e24367ddd535ad880a50e9f080307173bc3692d44d97030ffd6fd",
+        "version": "0.11.3"
+    },
+    "nub-musl": {
+        "amd64": "sha256:8250be217dab505d7ed5bd99c71131cc4c4bebdc28a0d7e2f38aadf0a18340f5",
+        "arm64": "sha256:a51139ea5599ebef52ba3b9c071015800c472acee273bb48e0b9f8fe75a17a89",
+        "version": "0.11.3"
+    }
+}

@@ -3,63 +3,52 @@ ARG ALPINE_IMAGE=docker.io/library/alpine:3.24
 ARG DOCKER_IMAGE=docker.io/library/docker:29-cli
 ARG NODE_IMAGE
 
-FROM ${ALPINE_IMAGE} AS flyctl
+FROM ${ALPINE_IMAGE} AS tools
 
-ARG BUILD_DATE
 ARG TARGETARCH
-ARG FLYCTL_VERSION=latest
+ARG BUN_VERSION
+ARG BUN_SHA256_AMD64
+ARG BUN_SHA256_ARM64
+ARG DENO_VERSION
+ARG DENO_SHA256_AMD64
+ARG DENO_SHA256_ARM64
+ARG FLYCTL_VERSION
+ARG FLYCTL_SHA256_AMD64
+ARG FLYCTL_SHA256_ARM64
+ARG NUB_VERSION
+ARG NUB_SHA256_AMD64
+ARG NUB_SHA256_ARM64
 
+RUN apk add --no-cache curl patchelf
+
+WORKDIR /downloads
 RUN set -eu \
-    && echo "flyctl:${BUILD_DATE}" \
-    && download_architecture=x86_64 \
-    && if [ "${TARGETARCH}" = "arm64" ]; then download_architecture=arm64; fi \
-    && download_version="${FLYCTL_VERSION}" \
-    && if [ "$download_version" = "latest" ]; then \
-    location=$(wget -qSO- "https://github.com/superfly/flyctl/releases/latest/download/flyctl_Linux_$(echo "$download_architecture").tar.gz" 2>&1 \
-    | awk '/^[[:space:]]*Location:/{gsub(/\r/,""); print $2; exit}'); \
-    download_version=$(echo "$location" | sed -n 's|.*/download/v\([^/]*\)/.*|\1|p'); \
-    fi \
-    && wget -qO- "https://github.com/superfly/flyctl/releases/download/v$(echo "$download_version")/flyctl_$(echo "$download_version")_Linux_$(echo "$download_architecture").tar.gz" \
-    | tar -xz -C / flyctl
-
-
-FROM ${ALPINE_IMAGE} AS deno
-
-ARG BUILD_DATE
-ARG TARGETARCH
-ARG DENO_VERSION=latest
-
-# deno only ships glibc builds, so it gets an isolated glibc that does not clash with musl or gcompat
-COPY --from=gcr.io/distroless/cc-debian12 /lib/*-linux-gnu/ /usr/local/lib/glibc/
-
-RUN set -eu \
-    && echo "deno:${BUILD_DATE}" \
-    && apk add --no-cache patchelf \
-    && download_architecture=x86_64 \
-    && interpreter=ld-linux-x86-64.so.2 \
-    && if [ "${TARGETARCH}" = "arm64" ]; then download_architecture=aarch64; interpreter=ld-linux-aarch64.so.1; fi \
-    && download_version="${DENO_VERSION}" \
-    && if [ "$download_version" = "latest" ]; then download_version=$(wget -qO- https://dl.deno.land/release-latest.txt); fi \
-    && download_file="deno-${download_architecture}-unknown-linux-gnu.zip" \
-    && download_url="https://dl.deno.land/release/v${download_version#v}/${download_file}" \
-    && wget -qO "/${download_file}" "$download_url" \
-    && wget -qO "/${download_file}.sha256sum" "${download_url}.sha256sum" \
-    && cd / \
-    && sha256sum -c "${download_file}.sha256sum" \
-    && unzip -q "$download_file" deno \
-    && patchelf --set-interpreter "/usr/local/lib/glibc/${interpreter}" --set-rpath /usr/local/lib/glibc /deno \
-    && /deno --version
+    && case $TARGETARCH in \
+    amd64) bun_architecture=x64 deno_architecture=x86_64 flyctl_architecture=x86_64 nub_architecture=x64 interpreter=ld-linux-x86-64.so.2 bun=$BUN_SHA256_AMD64 deno=$DENO_SHA256_AMD64 flyctl=$FLYCTL_SHA256_AMD64 nub=$NUB_SHA256_AMD64 ;; \
+    arm64) bun_architecture=aarch64 deno_architecture=aarch64 flyctl_architecture=arm64 nub_architecture=arm64 interpreter=ld-linux-aarch64.so.1 bun=$BUN_SHA256_ARM64 deno=$DENO_SHA256_ARM64 flyctl=$FLYCTL_SHA256_ARM64 nub=$NUB_SHA256_ARM64 ;; \
+    esac \
+    && download() { curl -fsSL --retry 5 --retry-all-errors -o "$1" "$2" && echo "${3#sha256:}  $1" | sha256sum -c -s; } \
+    && download bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/bun-linux-$bun_architecture-musl.zip" "$bun" \
+    && download deno.zip "https://github.com/denoland/deno/releases/download/v$DENO_VERSION/deno-$deno_architecture-unknown-linux-gnu.zip" "$deno" \
+    && download flyctl.tar.gz "https://github.com/superfly/flyctl/releases/download/v$FLYCTL_VERSION/flyctl_${FLYCTL_VERSION}_Linux_$flyctl_architecture.tar.gz" "$flyctl" \
+    && download nub.tar.gz "https://github.com/nubjs/nub/releases/download/v$NUB_VERSION/nub-linux-$nub_architecture-musl.tar.gz" "$nub" \
+    && unzip -q bun.zip \
+    && unzip -q deno.zip \
+    && patchelf --set-interpreter "/usr/local/lib/glibc/$interpreter" --set-rpath /usr/local/lib/glibc deno \
+    && tar -xzf flyctl.tar.gz flyctl \
+    && tar -xzf nub.tar.gz bin \
+    && mkdir /out \
+    && mv "bun-linux-$bun_architecture-musl/bun" deno flyctl bin/* /out/
 
 
 FROM ${DOCKER_IMAGE} AS docker
 
 FROM ${NODE_IMAGE} AS image
 
-COPY --from=flyctl /flyctl /usr/local/bin/flyctl
+COPY --from=tools /out/ /usr/local/bin/
 RUN ln -s /usr/local/bin/flyctl /usr/local/bin/fly
 
-COPY --from=deno /usr/local/lib/glibc /usr/local/lib/glibc
-COPY --from=deno /deno /usr/local/bin/deno
+COPY --from=gcr.io/distroless/cc-debian12 /lib/*-linux-gnu/ /usr/local/lib/glibc/
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 COPY --from=docker /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
@@ -154,11 +143,6 @@ RUN --mount=type=cache,id=ci-node-pnpm-${PNPM_VERSION}-${TARGETARCH},sharing=loc
     && pnpm i -g $packages \
     && rm -rf /root/.cache/pnpm
 
-RUN export BUN_INSTALL=/usr/local \
-    && curl -fsSL https://bun.com/install | bash
-
-RUN curl -fsSL https://nubjs.com/install.sh | bash
-
 FROM image AS smoke
 
 RUN ava --version \
@@ -176,6 +160,7 @@ RUN ava --version \
     && fly --version \
     && node --version \
     && [ "$(node -p 'new Intl.DateTimeFormat("de", { month: "long" }).format(new Date(0))')" = "Januar" ] \
+    && nub --version \
     && pkg --version \
     && pnpm --version \
     && prettier --version \

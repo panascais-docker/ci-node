@@ -23,6 +23,7 @@ func lineFingerprint(build build) (string, error) {
 		"version": build.version,
 	}
 	maps.Copy(values, build.builders)
+	maps.Copy(values, build.tools)
 
 	err := filepath.WalkDir(build.line, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {

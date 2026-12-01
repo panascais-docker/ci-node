@@ -19,6 +19,7 @@ const (
 	buildersFile = "configuration/builders.json"
 	digestsFile  = "configuration/digests.json"
 	pnpmFile     = "configuration/pnpm.json"
+	toolsFile    = "configuration/tools.json"
 	versionsFile = "configuration/versions.json"
 	library      = "docker.io/library/"
 	repository   = "ghcr.io/panascais-docker/node/node"
@@ -30,18 +31,22 @@ var linePattern = regexp.MustCompile(`^\d+$`)
 type variant struct {
 	name     string
 	upstream string
+	libc     string
 }
 
 // variants lists the image flavors. The first one is the default and also owns the unsuffixed tags.
-var variants = []variant{{name: "alpine", upstream: "alpine"}, {name: "debian", upstream: "debian"}}
+var variants = []variant{{name: "alpine", upstream: "alpine", libc: "musl"}, {name: "debian", upstream: "debian", libc: "gnu"}}
 
 type configuration map[string]string
+
+type toolPins map[string]map[string]string
 
 type pins struct {
 	aliases  configuration
 	builders configuration
 	digests  configuration
 	pnpm     configuration
+	tools    toolPins
 	versions configuration
 }
 
@@ -96,10 +101,30 @@ func readPins() (pins, error) {
 		*target = content
 	}
 
+	content, err := os.ReadFile(toolsFile)
+	if err != nil {
+		return pins{}, err
+	}
+
+	if err := json.Unmarshal(content, &value.tools); err != nil {
+		return pins{}, fmt.Errorf("parsing %s: %w", toolsFile, err)
+	}
+
 	return value, nil
 }
 
 func writePins(before, after pins) error {
+	if !maps.EqualFunc(before.tools, after.tools, maps.Equal) {
+		content, err := json.MarshalIndent(after.tools, "", "    ")
+		if err != nil {
+			return err
+		}
+
+		if err := os.WriteFile(toolsFile, append(content, '\n'), 0o644); err != nil {
+			return err
+		}
+	}
+
 	for path, values := range map[string][2]configuration{
 		aliasesFile:  {before.aliases, after.aliases},
 		buildersFile: {before.builders, after.builders},

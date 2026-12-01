@@ -44,6 +44,7 @@ type build struct {
 	pnpm        string
 	image       string
 	builders    map[string]string
+	tools       map[string]string
 	names       []string
 	fingerprint string
 }
@@ -121,6 +122,11 @@ func planBuild(line string, variant variant, pins pins) (build, error) {
 		return build{}, err
 	}
 
+	tools, err := toolArguments(pins.tools, variant)
+	if err != nil {
+		return build{}, err
+	}
+
 	planned := build{
 		line:     line,
 		variant:  variant,
@@ -128,6 +134,7 @@ func planBuild(line string, variant variant, pins pins) (build, error) {
 		pnpm:     pnpm,
 		image:    repository + ":" + version + "-" + variant.upstream + "@" + digest,
 		builders: builders,
+		tools:    tools,
 		names:    resolveNames(line, version, variant.name, pins.aliases),
 	}
 
@@ -182,6 +189,32 @@ func builderImages(builders configuration, target variant) (map[string]string, e
 	return images, nil
 }
 
+func toolArguments(tools toolPins, target variant) (map[string]string, error) {
+	arguments := map[string]string{}
+	for tool, pin := range tools {
+		name, libc, found := strings.Cut(tool, "-")
+		if found && libc != target.libc {
+			continue
+		}
+
+		if pin["version"] == "" {
+			return nil, fmt.Errorf("no %s version", tool)
+		}
+
+		prefix := strings.ToUpper(name)
+		arguments[prefix+"_VERSION"] = pin["version"]
+		for _, architecture := range architectures {
+			if !digestPattern.MatchString(pin[architecture]) {
+				return nil, fmt.Errorf("invalid %s %s digest %q", tool, architecture, pin[architecture])
+			}
+
+			arguments[prefix+"_SHA256_"+strings.ToUpper(architecture)] = pin[architecture]
+		}
+	}
+
+	return arguments, nil
+}
+
 func (build build) tags(registry registry) []string {
 	tags := make([]string, len(build.names))
 	for index, name := range build.names {
@@ -209,6 +242,7 @@ func (build build) arguments(image, revision string) []string {
 		"VCS_REF":      revision,
 	}
 	maps.Copy(values, build.builders)
+	maps.Copy(values, build.tools)
 
 	var arguments []string
 	for _, key := range slices.Sorted(maps.Keys(values)) {

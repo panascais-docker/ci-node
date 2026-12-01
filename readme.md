@@ -98,7 +98,7 @@ Every line is built on Alpine and on Debian (`debian:trixie-slim`), each from th
 
 ## Build
 
-Every numeric directory is a line named after its node major version, with a `Dockerfile.alpine` and a `Dockerfile.debian` sharing the line's build context. A build target is `<line>-<variant>`. `configuration/` pins the node release and pnpm major per line, the published [`panascais/node`](https://github.com/panascais-docker/node) `<release>-debian` and `<release>-alpine` digests per target, the Debian and Alpine base images and the `docker` image the client comes from, and the `latest` and `lts` aliases.
+Every numeric directory is a line named after its node major version, with a `Dockerfile.alpine` and a `Dockerfile.debian` sharing the line's build context. A build target is `<line>-<variant>`. `configuration/` pins the node release and pnpm major per line, the published [`panascais/node`](https://github.com/panascais-docker/node) `<release>-debian` and `<release>-alpine` digests per target, the Debian and Alpine base images and the `docker` image the client comes from, the `latest` and `lts` aliases, and the bun, deno, flyctl and nub releases with the sha256 digest of each architecture's download in `tools.json`, which pins bun and nub once per libc, `-gnu` for Debian and `-musl` for Alpine.
 
 **Smoke test, build and load node 24 for the local platform:**
 
@@ -109,7 +109,7 @@ go run ./scripts build 24-debian
 
 A bare line builds the Alpine variant. Locally the build starts from `ghcr.io/panascais-docker/node/node:<release>-<variant>` in the local image store, so run the same `go run ./scripts build` in a checkout of [`panascais-docker/node`](https://github.com/panascais-docker/node) first to test both images together. `./scripts/build-all-parallel.sh [target...]` builds every target at once in either repository and logs each build to `$TMPDIR/<repository>-builds`.
 
-**Refresh the pins from the node repository (or a local checkout of it):**
+**Refresh the pins from the node repository (or a local checkout of it) and the newest bun, deno, flyctl and nub releases on GitHub:**
 
 ```sh
 go run ./scripts update
@@ -126,7 +126,7 @@ BuildKit cache mounts speed up rebuilds by reusing downloaded packages between b
 
 ### apt
 
-The apt install layers mount `/var/cache/apt` and `/var/lib/apt/lists` under `ci-node-apt-*-${TARGETARCH}` IDs. The image stage moves Debian's `docker-clean` apt hook aside only for its install, so images built on top keep the stock apt behavior. The `flyctl` and `deno` download stages share one Debian `downloader` stage; deno ships glibc builds, so on Debian it runs as is.
+The apt install layers mount `/var/cache/apt` and `/var/lib/apt/lists` under `ci-node-apt-*-${TARGETARCH}` IDs. The image stage moves Debian's `docker-clean` apt hook aside only for its install, so images built on top keep the stock apt behavior. The `tools` stage downloads bun, deno, flyctl and nub with retries and checks them against the pinned digests. deno only ships glibc builds, so on Debian it runs as is, and on Alpine it is patched to load an isolated glibc copied from distroless.
 
 ```dockerfile
 RUN --mount=type=cache,id=ci-node-apt-cache-${TARGETARCH},sharing=locked,target=/var/cache/apt \

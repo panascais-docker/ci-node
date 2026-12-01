@@ -35,6 +35,40 @@ func TestBuilderImages(t *testing.T) {
 	}
 }
 
+func TestToolArguments(t *testing.T) {
+	gnu, musl, static := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64)
+	tools := toolPins{
+		"bun-gnu":  {"version": "1.4.5", "amd64": gnu, "arm64": gnu},
+		"bun-musl": {"version": "1.4.5", "amd64": musl, "arm64": musl},
+		"flyctl":   {"version": "0.5.21", "amd64": static, "arm64": static},
+	}
+
+	for _, testCase := range []struct {
+		variant variant
+		digest  string
+	}{
+		{variants[0], musl},
+		{variants[1], gnu},
+	} {
+		actual, err := toolArguments(tools, testCase.variant)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		expected := map[string]string{
+			"BUN_VERSION": "1.4.5", "BUN_SHA256_AMD64": testCase.digest, "BUN_SHA256_ARM64": testCase.digest,
+			"FLYCTL_VERSION": "0.5.21", "FLYCTL_SHA256_AMD64": static, "FLYCTL_SHA256_ARM64": static,
+		}
+		if !maps.Equal(actual, expected) {
+			t.Errorf("toolArguments(%s) = %v, expected %v", testCase.variant.name, actual, expected)
+		}
+	}
+
+	if _, err := toolArguments(toolPins{"flyctl": {"version": "0.5.21", "amd64": static}}, variants[0]); err == nil {
+		t.Error("toolArguments accepted a tool without an arm64 digest")
+	}
+}
+
 func TestResolveNames(t *testing.T) {
 	aliases := configuration{"latest": "26", "lts": "26"}
 
