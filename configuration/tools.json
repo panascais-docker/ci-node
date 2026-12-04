@@ -15,9 +15,9 @@
         "version": "2.9.8"
     },
     "flyctl": {
-        "amd64": "sha256:71d9243d5bc339c53c4333a3c1d81feab75cb36a33ee9882468585fa7b2dd068",
-        "arm64": "sha256:19d817fba852f6b0721650c4649dbc90ecf470e1b3551387a9a55bce712b9c1c",
-        "version": "0.5.26"
+        "amd64": "sha256:62dd00a7672342d264cf60cedd6fd1082497cf9ba4164d01964308121674e1d5",
+        "arm64": "sha256:ede85c31fbc139eebec3a004270a622a793779eae3da98d3f389408d06de1e03",
+        "version": "0.5.27"
     },
     "nub-gnu": {
         "amd64": "sha256:3430879ce61091d9a017df1f6e24596a7d3539756039e6b2154364380c526fb8",
