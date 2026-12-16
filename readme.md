@@ -83,6 +83,7 @@ Every line is built on Alpine and on Debian (`debian:trixie-slim`), each from th
 | [`git`](https://pkgs.alpinelinux.org/package/edge/main/x86_64/git)                             | [`git`](https://packages.debian.org/trixie/git)                                   |
 | [`git-lfs`](https://pkgs.alpinelinux.org/package/edge/community/x86_64/git-lfs)                | [`git-lfs`](https://packages.debian.org/trixie/git-lfs)                           |
 | [`openssl`](https://pkgs.alpinelinux.org/package/edge/main/x86_64/openssl)                     | [`openssl`](https://packages.debian.org/trixie/openssl)                           |
+| [`openssh-client`](https://pkgs.alpinelinux.org/package/edge/main/x86_64/openssh-client)       | [`openssh-client`](https://packages.debian.org/trixie/openssh-client)             |
 | [`ffmpeg`](https://pkgs.alpinelinux.org/package/edge/community/x86_64/ffmpeg)                  | [`ffmpeg`](https://packages.debian.org/trixie/ffmpeg)                             |
 | [`gzip`](https://pkgs.alpinelinux.org/package/edge/main/x86_64/gzip)                           | [`gzip`](https://packages.debian.org/trixie/gzip)                                 |
 | [`make`](https://pkgs.alpinelinux.org/package/edge/main/x86_64/make)                           | [`make`](https://packages.debian.org/trixie/make)                                 |

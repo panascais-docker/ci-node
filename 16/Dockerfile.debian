@@ -115,6 +115,7 @@ RUN --mount=type=cache,id=ci-node-apt-cache-${TARGETARCH},sharing=locked,target=
     libvips42t64 \
     make \
     openssl \
+    openssh-client \
     python3 \
     python3-setuptools \
     unzip \

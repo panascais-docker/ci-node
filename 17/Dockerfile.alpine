@@ -110,6 +110,7 @@ RUN --mount=type=cache,id=ci-node-apk-${TARGETARCH},sharing=locked,target=/apk/c
     musl-dev \
     musl-utils \
     openssl \
+    openssh-client \
     pango-dev \
     py-setuptools \
     python3 \
