@@ -1,5 +1,5 @@
-# Use the alpine:3.24 as the base image
-FROM alpine:3.24
+# Use the alpine:3.25 as the base image
+FROM alpine:3.25
 
 # Install necessary packages for building Node.js
 RUN apk add --no-cache \

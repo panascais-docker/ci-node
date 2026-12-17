@@ -11,14 +11,14 @@ import (
 
 func TestBuilderImages(t *testing.T) {
 	alpine, debian, docker := "sha256:"+strings.Repeat("a", 64), "sha256:"+strings.Repeat("b", 64), "sha256:"+strings.Repeat("c", 64)
-	builders := toolkit.Configuration{"alpine:3.24": alpine, "debian:trixie-slim": debian, "docker:29-cli": docker}
+	builders := toolkit.Configuration{"alpine:3.25": alpine, "debian:trixie-slim": debian, "docker:29-cli": docker}
 
 	for _, testCase := range []struct {
 		variant  variant
 		expected map[string]string
 	}{
 		{variants[0], map[string]string{
-			"ALPINE_IMAGE": library + "alpine:3.24@" + alpine,
+			"ALPINE_IMAGE": library + "alpine:3.25@" + alpine,
 			"DOCKER_IMAGE": library + "docker:29-cli@" + docker,
 		}},
 		{variants[1], map[string]string{
