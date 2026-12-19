@@ -1,13 +1,13 @@
 {
     "bun-gnu": {
-        "amd64": "sha256:94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb",
-        "arm64": "sha256:18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84",
-        "version": "1.4.5"
+        "amd64": "sha256:a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e",
+        "arm64": "sha256:24f0230bcb70747cf48920197a22ba4e057d67636381a3a764b6a77f7062f159",
+        "version": "1.5.0"
     },
     "bun-musl": {
-        "amd64": "sha256:9b6bdba1fa0914b6adfe48e4438212e2c106d9199b77ba642a9b8a3968a49a59",
-        "arm64": "sha256:d655765d3a0c0fdf707e27c7aa1a4f2c84f1bbc1f759db7e6e3d3c5be414396c",
-        "version": "1.4.5"
+        "amd64": "sha256:f8fbc2b0bdb495733e70306a627e4ea86d82ae6d4193b7f0a1c941a7c33f7d71",
+        "arm64": "sha256:b5f0ded586b0df8b01e6ed6747c7e34fe3deed2f3e2a5600c5c43172b2af2d43",
+        "version": "1.5.0"
     },
     "deno": {
         "amd64": "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909",
