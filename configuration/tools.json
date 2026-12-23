@@ -20,13 +20,13 @@
         "version": "0.5.40"
     },
     "nub-gnu": {
-        "amd64": "sha256:daa00a580456b1d826baa38e5f864202cc83e3b57a2d97d1c95a8c04c88afa44",
-        "arm64": "sha256:3efe4a97428d666045333719e99db22ff69bc036d5e4eda1f5a06c006255cbec",
-        "version": "0.11.6"
+        "amd64": "sha256:bc3bcae85b87789a71ef447b29b3f4c70ebf390a58665627266a9ab2e7f6f59c",
+        "arm64": "sha256:3a3eb1dae5bdc15e81dbe2046fd033727f35589dd093b744e185940cb9702d71",
+        "version": "0.11.7"
     },
     "nub-musl": {
-        "amd64": "sha256:cac553a4fe2af3d85a79d8786d7478dbf5e9b2865a04838726420576d9679924",
-        "arm64": "sha256:b98d45fbb36e8fea7de61ff67e7d9f8dd1eb090c40f4fe36877e738603cd065b",
-        "version": "0.11.6"
+        "amd64": "sha256:9f5c9e9ea08134f21a477b8c166e3111cf72c91da146fd370df85d8dc018a2a6",
+        "arm64": "sha256:0d2eaebc8a58619f38cd869080831c2644eb42e0fc390354790d30610cf64818",
+        "version": "0.11.7"
     }
 }
